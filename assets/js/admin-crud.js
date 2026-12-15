@@ -3,7 +3,7 @@
   'use strict';
   var A = window.PASAdmin, h = A.h, D = window.PASData;
   var ST = ['Baru', 'Dibaca', 'Selesai'];
-  var SLUGS = [['index', 'Tentang Kami'], ['organisasi', 'Organisasi'], ['layanan', 'Layanan'], ['keberlanjutan', 'Keberlanjutan'], ['media', 'Media'], ['karir', 'Karir'], ['kontak', 'Kontak'], ['legal', 'Legal'], ['tautan', 'Tautan']];
+  var SLUGS = [['index', 'Tentang Kami'], ['organisasi', 'Organisasi'], ['layanan', 'Layanan'], ['keberlanjutan', 'Keberlanjutan'], ['media', 'Media'], ['karir', 'Karir'], ['kontak', 'Kontak'], ['legal', 'Legal'], ['tautan', 'Tautan'], ['harga', 'Harga']];
   var CFG = {
     berita: { izin: 'konten.berita', group: 'Kelola Konten', title: 'Berita (Media)', sub: 'Kartu berita di halaman Media.', cols: ['gambar', 'judul_id', 'kategori', 'tanggal'],
       fields: [['kategori', 'Kategori (ID)'], ['kategori_en', 'Kategori (EN)'], ['tanggal', 'Tanggal (ID)'], ['tanggal_en', 'Tanggal (EN)'], ['kategori_zh', 'Kategori (中文)'], ['tanggal_zh', 'Tanggal (中文)'], ['gambar', 'Gambar', 'img'], ['judul_id', 'Judul (ID)'], ['judul_en', 'Judul (EN)'], ['judul_zh', 'Judul (中文)'], ['isi_id', 'Ringkasan (ID)', 'area'], ['isi_en', 'Ringkasan (EN)', 'area'], ['isi_zh', 'Ringkasan (中文, kosongkan untuk pakai EN)', 'area']] },

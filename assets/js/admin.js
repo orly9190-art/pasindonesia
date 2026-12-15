@@ -22,7 +22,8 @@
     { slug: 'karir',         name: 'Karir',         file: 'karir.html' },
     { slug: 'kontak',        name: 'Kontak',        file: 'kontak.html' },
     { slug: 'legal',         name: 'Legal',         file: 'legal.html' },
-    { slug: 'tautan',        name: 'Tautan',        file: 'tautan.html' }
+    { slug: 'tautan',        name: 'Tautan',        file: 'tautan.html' },
+    { slug: 'harga',         name: 'Harga',         file: 'harga.html' }
   ];
   var LANGS = { en: 'Bahasa Inggris', id: 'Bahasa Indonesia' };
   var TAGS = {
