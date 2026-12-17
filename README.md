@@ -1,3 +1,9 @@
+> **Menu website (tab yang tampil):** Super Admin mengatur halaman mana yang muncul di menu atas dan
+> menu bawah lewat panel admin → Pengaturan → **Menu website** (atau tombol "Di menu: tampil/tersembunyi"
+> di kepala editor tiap halaman). Berlaku untuk ID, EN, dan 中文. Disimpan di `pas_site_edits_v1['v/_situs'].menu`,
+> diterapkan oleh `PASSite.terapkanMenu()` (assets/js/site-edit.js). Bawaan ada di `MENU_BAWAAN`.
+> Agar berlaku di GitHub: Dashboard → Unduh website + semua perubahan, lalu unggah isinya.
+
 # Website PT Prima Armada Samudra
 
 Website statis (HTML + CSS, tanpa framework). Tidak perlu Node, tidak perlu build.

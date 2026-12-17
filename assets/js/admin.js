@@ -160,8 +160,9 @@
     if (boleh('web.edit')) items.push(h('div', { class: 'grp-title', text: 'Edit halaman (' + lastLang.toUpperCase() + ')' }));
     if (boleh('web.edit')) PAGES.forEach(function (p) {
       var n = countEdits(all[lastLang + '/' + p.slug]);
-      items.push(h('a', { class: 'item' + (activeKey === p.slug ? ' on' : ''), href: '#' + lastLang + '/' + p.slug },
-        h('span', { text: p.name }),
+      var sembunyi = PASSite.statusMenu && PASSite.statusMenu(all)[p.slug] === false;
+      items.push(h('a', { class: 'item' + (activeKey === p.slug ? ' on' : ''), href: '#' + lastLang + '/' + p.slug, title: sembunyi ? 'Tidak tampil di menu website' : '' },
+        h('span', null, h('span', { text: p.name }), sembunyi ? h('span', { style: 'margin-left:7px;font-size:10.5px;font-weight:600;letter-spacing:.4px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.12);color:#B9D3E9', text: 'tersembunyi' }) : null),
         h('span', { class: 'badge', id: 'bd-' + p.slug, text: String(n), hidden: n === 0 })));
     });
 
@@ -175,6 +176,7 @@
     }
     if (boleh('user.kelola') || boleh('log.lihat')) {
       items.push(h('div', { class: 'grp-title', text: 'Pengaturan' }));
+      if (boleh('user.kelola')) items.push(menu('menu', 'Menu website', '#menu'));
       if (boleh('user.kelola')) items.push(menu('users', 'User & hak akses', '#users'));
       if (boleh('log.lihat')) items.push(menu('log', 'Log aktivitas', '#log'));
       if (boleh('user.kelola')) items.push(menu('koneksi', 'Koneksi Google', '#koneksi'));
@@ -807,6 +809,7 @@
           h('span', { class: 'seg', role: 'group', 'aria-label': 'Bahasa' },
             h('a', { href: '#en/' + slug, class: lang === 'en' ? 'on' : '', text: 'EN' }),
             h('a', { href: '#id/' + slug, class: lang === 'id' ? 'on' : '', text: 'ID' })),
+          tombolMenuHalaman(slug),
           h('a', { class: 'btn btn-line', href: viewHref, target: '_blank', rel: 'noopener', text: 'Lihat halaman ↗' }),
           h('button', {
             type: 'button', class: 'btn btn-danger', text: 'Reset halaman',
@@ -824,6 +827,83 @@
     statusEl.textContent = idleText();
   }
 
+  /* ---------- Menu website: halaman mana yang tampil di menu atas & bawah (Super Admin) ---------- */
+  function simpanMenu(slug, tampil) {
+    var all = PASSite.load();
+    all[PASSite.KUNCI_SITUS] = all[PASSite.KUNCI_SITUS] || {};
+    var m = all[PASSite.KUNCI_SITUS].menu = all[PASSite.KUNCI_SITUS].menu || {};
+    m[slug] = !!tampil;
+    PASSite.save(all);
+    var info = (PASSite.MENU.filter(function (x) { return x.slug === slug; })[0] || {});
+    if (API.catat) API.catat('Menu website', (info.id || slug) + ': ' + (tampil ? 'ditampilkan' : 'disembunyikan'));
+  }
+  function kembalikanMenu() {
+    var all = PASSite.load(), st = all[PASSite.KUNCI_SITUS];
+    if (st && st.menu) { delete st.menu; if (!Object.keys(st).length) delete all[PASSite.KUNCI_SITUS]; PASSite.save(all); }
+    if (API.catat) API.catat('Menu website', 'kembali ke bawaan');
+  }
+  function catatanTerbit() {
+    return API.mode === 'google'
+      ? 'Agar berlaku untuk semua pengunjung: Dashboard → Terbitkan.'
+      : 'Agar berlaku di website GitHub: Dashboard → Unduh website + semua perubahan, lalu unggah isinya.';
+  }
+  // tombol kecil di kepala editor halaman
+  function tombolMenuHalaman(slug) {
+    if (!boleh('user.kelola') || !PASSite.statusMenu) return null;
+    var info = PASSite.MENU.filter(function (x) { return x.slug === slug; })[0];
+    if (!info || info.kunci) return null;
+    var on = PASSite.statusMenu()[slug];
+    return h('button', {
+      type: 'button', class: 'btn ' + (on ? 'btn-line' : 'btn-gold'),
+      title: on ? 'Halaman ini tampil di menu website. Klik untuk menyembunyikan.' : 'Halaman ini tidak tampil di menu website. Klik untuk menampilkan.',
+      text: on ? 'Di menu: tampil' : 'Di menu: tersembunyi',
+      onclick: function () {
+        simpanMenu(slug, !on);
+        toast((on ? 'Disembunyikan dari menu website. ' : 'Ditampilkan di menu website. ') + catatanTerbit());
+        route();
+      }
+    });
+  }
+  function renderMenuWeb() {
+    var status = PASSite.statusMenu(), st = (PASSite.load()[PASSite.KUNCI_SITUS] || {}).menu || {};
+    var akar = '../';
+    var baris = PASSite.MENU.map(function (m) {
+      var on = status[m.slug], ubah = typeof st[m.slug] === 'boolean' && st[m.slug] !== PASSite.MENU_BAWAAN[m.slug];
+      var aksi;
+      if (m.kunci) aksi = h('span', { style: 'color:#56697E;font-size:13px', text: 'Selalu tampil (halaman utama)' });
+      else aksi = h('span', { class: 'seg', role: 'group', 'aria-label': 'Tampil di menu ' + m.id },
+        h('a', { href: '#menu', class: on ? 'on' : '', text: 'Tampil', onclick: function (e) { e.preventDefault(); if (!on) { simpanMenu(m.slug, true); renderMenuWeb(); toast(m.id + ' ditampilkan. ' + catatanTerbit()); } } }),
+        h('a', { href: '#menu', class: on ? '' : 'on', text: 'Sembunyi', onclick: function (e) { e.preventDefault(); if (on) { simpanMenu(m.slug, false); renderMenuWeb(); toast(m.id + ' disembunyikan. ' + catatanTerbit()); } } }));
+      return h('tr', null,
+        h('td', null, h('b', { style: 'color:#0A2240', text: m.id }), h('div', { style: 'color:#56697E;font-size:12.5px', text: (m.slug === 'index' ? 'index' : m.slug) + '.html' + (m.bawahSaja ? ' · hanya di menu bawah' : '') })),
+        h('td', { style: 'font-size:13.5px;color:#3b4b5c' }, h('div', { text: 'EN: ' + m.en }), h('div', { text: '中文: ' + m.zh })),
+        h('td', null, h('span', { style: 'display:inline-block;padding:3px 10px;border-radius:12px;font-size:12.5px;font-weight:700;' + (on ? 'background:#E5F3EC;color:#1E7A4C' : 'background:#F1F4F7;color:#56697E'), text: on ? 'Tampil' : 'Tersembunyi' }),
+          ubah ? h('div', { style: 'font-size:11.5px;color:#C9872F;margin-top:3px', text: 'diubah dari bawaan' }) : null),
+        h('td', null, aksi),
+        h('td', { style: 'text-align:right;white-space:nowrap' },
+          h('a', { class: 'btn btn-line btn-sm', href: akar + (m.slug === 'index' ? 'index' : m.slug) + '.html', target: '_blank', rel: 'noopener', text: 'Lihat ↗' }), ' ',
+          m.bawahSaja ? null : h('a', { class: 'btn btn-line btn-sm', href: '#en/' + m.slug, text: 'Edit isi' })));
+    });
+    var reset = h('button', { type: 'button', class: 'btn btn-line', text: 'Kembalikan ke bawaan' });
+    reset.addEventListener('click', function () {
+      if (reset.getAttribute('data-yakin') !== '1') { reset.setAttribute('data-yakin', '1'); reset.textContent = 'Yakin? Klik lagi'; setTimeout(function () { reset.removeAttribute('data-yakin'); reset.textContent = 'Kembalikan ke bawaan'; }, 3500); return; }
+      kembalikanMenu(); renderMenuWeb(); toast('Menu kembali ke bawaan.');
+    });
+    var isi = h('div', { class: 'card' },
+      h('div', { class: 'pad' },
+        h('p', { style: 'margin:0 0 6px;color:#3b4b5c', text: 'Pilih halaman mana yang muncul di menu atas dan menu bawah website. Berlaku sekaligus untuk ID, EN, dan 中文.' }),
+        h('p', { style: 'margin:0 0 14px;color:#56697E;font-size:13.5px', text: 'Halaman yang disembunyikan tidak dihapus: isinya tetap bisa diedit dan tetap bisa dibuka lewat alamatnya, hanya tautannya yang tidak tampil dan tidak muncul di pencarian. ' + catatanTerbit() }),
+        h('div', { style: 'overflow:auto' }, h('table', { class: 'tbl', style: 'width:100%;border-collapse:collapse' },
+          h('thead', null, h('tr', null, h('th', { text: 'Halaman' }), h('th', { text: 'Nama di menu' }), h('th', { text: 'Status' }), h('th', { text: 'Tampil di menu?' }), h('th', { text: '' }))),
+          h('tbody', null, baris))),
+        h('div', { style: 'margin-top:14px' }, reset)));
+    var kepala = h('div', { class: 'ehead' }, h('div', { class: 'row1' }, h('div', null,
+      h('p', { class: 'eyebrow', style: 'margin-bottom:4px', text: 'Pengaturan' }),
+      h('h1', { text: 'Menu website' }),
+      h('p', { class: 'meta', text: 'Atur tab yang tampil di website' }))));
+    shell('menu', 'Menu website', [kepala, isi]);
+  }
+
   /* ---------- routing ---------- */
   function route() {
     leaveGuard();
@@ -833,6 +913,7 @@
     window.scrollTo(0, 0);
     var mi = hash.match(/^inbox\/(pesan|lamaran)$/);
     if (mi && window.PASAdminInbox && boleh(API.IZIN_INBOX[mi[1]])) { activeEditor = null; return PASAdminInbox.view(mi[1]); }
+    if (hash === 'menu' && boleh('user.kelola')) { activeEditor = null; return renderMenuWeb(); }
     if (/^(users|log|koneksi|akun)$/.test(hash) && window.PASAdminUser) { activeEditor = null; return PASAdminUser.view(hash); }
     if (mk && window.PASAdminCrud && PASAdminCrud.cfg[mk[1]] && boleh(PASAdminCrud.cfg[mk[1]].izin)) { activeEditor = null; return PASAdminCrud.view(mk[1]); }
     if (mt && pageOf(mt[2]) && boleh('web.edit')) renderEditor(mt[1], mt[2]);

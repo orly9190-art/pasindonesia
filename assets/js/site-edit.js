@@ -406,6 +406,91 @@
     });
   }
 
+  /* ---------- Menu website: halaman mana yang tampil di menu atas & menu bawah ----------
+   * Diatur Super Admin di panel admin (Pengaturan > Menu website) atau di kepala editor halaman.
+   * Disimpan di all['v/_situs'].menu = { organisasi: true, harga: false, ... } dan berlaku untuk 3 bahasa.
+   * Tanpa pengaturan, dipakai MENU_BAWAAN (sesuai tampilan website saat ini).
+   * Halaman yang disembunyikan tetap ada dan tetap bisa dibuka lewat alamatnya; hanya tautannya yang hilang. */
+  var MENU = [
+    { slug: 'index',         en: 'About Us',       id: 'Tentang Kami',   zh: '关于我们', kunci: true },
+    { slug: 'organisasi',    en: 'Organisation',   id: 'Organisasi',     zh: '组织架构' },
+    { slug: 'layanan',       en: 'Our Services',   id: 'Layanan Kami',   zh: '我们的服务' },
+    { slug: 'keberlanjutan', en: 'Sustainability', id: 'Keberlanjutan',  zh: '可持续发展' },
+    { slug: 'media',         en: 'Media',          id: 'Media',          zh: '媒体' },
+    { slug: 'karir',         en: 'Career',         id: 'Karir',          zh: '招聘' },
+    { slug: 'kontak',        en: 'Contact',        id: 'Kontak',         zh: '联系我们' },
+    { slug: 'tautan',        en: 'Links',          id: 'Tautan',         zh: '推荐链接' },
+    { slug: 'harga',         en: 'Pricing',        id: 'Harga',          zh: '价格' },
+    { slug: 'legal',         en: 'Legal Notice',   id: 'Legal Notice',   zh: '法律声明', bawahSaja: true }
+  ];
+  var MENU_BAWAAN = { index: true, organisasi: false, layanan: true, keberlanjutan: false, media: false, karir: false, kontak: true, tautan: false, harga: false, legal: true };
+  function statusMenu(all) {
+    var st = ((all || load())[KUNCI_SITUS] || {}).menu || {}, out = {};
+    MENU.forEach(function (m) { out[m.slug] = m.kunci ? true : (typeof st[m.slug] === 'boolean' ? st[m.slug] : MENU_BAWAAN[m.slug]); });
+    return out;
+  }
+  function namaFile(a) { var m = /([a-z]+)\.html$/.exec(a.getAttribute('href') || ''); return m ? m[1] : ''; }
+  function tautanDi(wadah, slug) {
+    return Array.prototype.filter.call(wadah.querySelectorAll('a[href]'), function (a) { return namaFile(a) === slug; })[0] || null;
+  }
+  // wadah tautan bawah = induk tautan layanan.html di footer
+  function wadahBawah(doc) {
+    var f = doc.querySelector('footer'); if (!f) return null;
+    var a = tautanDi(f, 'layanan') || tautanDi(f, 'kontak');
+    return a ? a.parentNode : null;
+  }
+  function bahasaDoc(doc) {
+    var l = (doc.documentElement.getAttribute('lang') || 'en').slice(0, 2);
+    return l === 'id' || l === 'zh' ? l : 'en';
+  }
+  function setTampil(a, on) {
+    if (on) { a.removeAttribute('data-hidden'); if (a.style.display === 'none') a.style.display = ''; }
+    else { a.setAttribute('data-hidden', 'true'); a.style.display = 'none'; }
+  }
+  // tautan yang belum ada di HTML (mis. Organisasi) dibuat dari salinan tautan lain di wadah yang sama
+  function buatTautan(wadah, m, lg, halamanIni) {
+    var semua = Array.prototype.filter.call(wadah.querySelectorAll('a[href]'), function (a) { return namaFile(a); });
+    if (!semua.length) return null;
+    var aktif = semua.filter(function (a) { return /C9872F|201, 135, 47/i.test(a.style.borderBottom || a.style.borderBottomColor || ''); })[0];
+    var contoh = (m.slug === halamanIni && aktif) ? aktif : (semua.filter(function (a) { return a !== aktif && a.style.display !== 'none'; })[0] || semua[0]);
+    var a = contoh.cloneNode(false);
+    a.setAttribute('href', (contoh.getAttribute('href') || '').replace(/[a-z]+\.html$/, m.slug + '.html'));
+    a.removeAttribute('aria-current');
+    if (m.slug === halamanIni) a.setAttribute('aria-current', 'page');
+    a.setAttribute('data-noedit', ''); a.setAttribute('data-menu-tambah', '');
+    a.textContent = m[lg] || m.en;
+    // sisipkan sesuai urutan MENU
+    var urut = MENU.map(function (x) { return x.slug; }), pos = urut.indexOf(m.slug), sebelum = null;
+    for (var i = pos + 1; i < urut.length && !sebelum; i++) sebelum = tautanDi(wadah, urut[i]);
+    if (sebelum && sebelum.parentNode === wadah) wadah.insertBefore(a, sebelum);
+    else {
+      var terakhir = semua[semua.length - 1];
+      if (terakhir.parentNode === wadah) wadah.insertBefore(a, terakhir.nextSibling); else wadah.appendChild(a);
+    }
+    return a;
+  }
+  function terapkanMenu(all, doc) {
+    doc = doc || document;
+    var status = statusMenu(all), lg = bahasaDoc(doc);
+    var sp = doc.querySelector('script[data-page]'), halamanIni = sp ? (sp.getAttribute('data-page').split('/')[1] || '') : '';
+    var nav = doc.querySelector('header nav') || doc.querySelector('body > div nav') || doc.querySelector('nav');
+    var bawah = wadahBawah(doc);
+    var footer = doc.querySelector('footer');
+    MENU.forEach(function (m) {
+      var on = status[m.slug];
+      [[m.bawahSaja ? null : nav, nav, true], [bawah, footer, false]].forEach(function (x) {
+        var w = x[0], cari = x[1], atas = x[2];
+        if (!w || !cari) return;
+        var a = tautanDi(cari, m.slug); // cari di seluruh menu/footer agar tidak dobel
+        if (!a && on) {
+          a = buatTautan(w, m, lg, halamanIni);
+          if (a && atas && m.slug === halamanIni) { a.style.color = '#0A2240'; a.style.borderBottom = '3px solid #C9872F'; }
+        }
+        if (a) setTampil(a, on);
+      });
+    });
+  }
+
   function apply(pageKey, data) {
     if (global.PASSite && !global.PASSite.idx) global.PASSite.idx = buildIndex(document);
     var all = data || load();
@@ -413,6 +498,7 @@
     var exp = +(document.documentElement.getAttribute('data-pas-export') || 0);
     if (exp && (+all.__ts || 0) <= exp) return;
     terapkanLogo(all);
+    terapkanMenu(all);
     all = migrate(all, pageKey, document);
     var own = all[pageKey] || {}, sh = all[vkey(pageKey)] || {};
     var e = {};
@@ -495,7 +581,7 @@
     if (sh.L) terapkanDaftar(sh.L, pageKey);
   }
 
-  global.PASSite = { KEY: KEY, load: load, save: save, vkey: vkey, pairKey: pairKey, norm: norm, origSrc: origSrc, textNodes: textNodes, images: images, sections: sections, buildIndex: buildIndex, apply: apply, reorder: reorder, bacaPos: bacaPos, aturZoom: aturZoom, kotakFoto: kotakFoto, applyFg: applyFg, clearFg: clearFg, panels: panels, pasangFotoLatar: pasangFotoLatar, fotoBawaan: fotoBawaan, terapkanMedia: terapkanMedia, terapkanLogo: terapkanLogo, KUNCI_SITUS: KUNCI_SITUS, susunDaftar: susunDaftar, rekamKotak: rekamKotak, akarAset: akarAset };
+  global.PASSite = { KEY: KEY, load: load, save: save, vkey: vkey, pairKey: pairKey, norm: norm, origSrc: origSrc, textNodes: textNodes, images: images, sections: sections, buildIndex: buildIndex, apply: apply, reorder: reorder, bacaPos: bacaPos, aturZoom: aturZoom, kotakFoto: kotakFoto, applyFg: applyFg, clearFg: clearFg, panels: panels, pasangFotoLatar: pasangFotoLatar, fotoBawaan: fotoBawaan, terapkanMedia: terapkanMedia, terapkanLogo: terapkanLogo, terapkanMenu: terapkanMenu, statusMenu: statusMenu, MENU: MENU, MENU_BAWAAN: MENU_BAWAAN, KUNCI_SITUS: KUNCI_SITUS, susunDaftar: susunDaftar, rekamKotak: rekamKotak, akarAset: akarAset };
 
   // Penerapan otomatis di halaman publik: <script src="..." data-page="en/index">
   var s = document.currentScript;

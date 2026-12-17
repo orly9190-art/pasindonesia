@@ -5,15 +5,23 @@
   var st = document.querySelector('script[data-page]'); if (!st) return;
   var LANG = st.getAttribute('data-page').split('/')[0], ROOT = LANG === 'en' ? '' : '../';
   var nav = document.querySelector('header nav, nav'); if (!nav) return;
-  var SLUGS = ['index', 'layanan', 'keberlanjutan', 'media', 'karir', 'kontak', 'legal', 'tautan', 'harga'], NAME = {};
+  var SLUGS = ['index', 'organisasi', 'layanan', 'keberlanjutan', 'media', 'karir', 'kontak', 'legal', 'tautan', 'harga'], NAME = {};
   nav.querySelectorAll('a[href]').forEach(function (a) { var m = a.getAttribute('href').match(/^([a-z]+)\.html$/); if (m) NAME[m[1]] = a.textContent.trim(); });
   SLUGS.forEach(function (s) { NAME[s] = NAME[s] || s; });
+  // halaman yang disembunyikan dari menu (Menu website di panel admin) tidak ikut dicari
+  function tampil(slug) {
+    if (window.PASSite && PASSite.statusMenu) return PASSite.statusMenu()[slug] !== false;
+    var a = nav.querySelector('a[href$="' + slug + '.html"]');
+    return slug === 'legal' || (!!a && a.style.display !== 'none');
+  }
   var SKIP = { media: 2, karir: 6 }; // grup yang diganti data dari admin (berita, lowongan)
   var index = null;
 
   function build() {
     var out = [], M = window.PAS_MANIFEST || {}, ed = window.PASSite ? PASSite.load() : {};
     SLUGS.forEach(function (slug) {
+      if (!tampil(slug)) return;
+      NAME[slug] = NAME[slug] === slug ? ((window.PASSite && PASSite.MENU || []).filter(function (m) { return m.slug === slug; }).map(function (m) { return m[LANG] || m.en; })[0] || slug) : NAME[slug];
       var key = LANG + '/' + slug, p = M[key]; if (!p) return;
       var e = (ed[key] || {}).t || {};
       p.texts.forEach(function (t) {
@@ -23,9 +31,9 @@
       });
     });
     if (window.PASData) {
-      PASData.list('berita').forEach(function (b) { var t = (b['judul_' + LANG] || b.judul_en || b.judul_id || '') + ' — ' + (b['isi_' + LANG] || b.isi_en || b.isi_id || ''); out.push({ slug: 'media', sec: b.kategori || '', text: t, hit: b['judul_' + LANG] }); });
-      PASData.list('lowongan').forEach(function (l) { if (l.status !== 'Nonaktif') out.push({ slug: 'karir', sec: l.penempatan || '', text: (l['judul_' + LANG] || l.judul_en || l.judul_id || '') + ' · ' + [l.penempatan, l.jenis].filter(Boolean).join(' · '), hit: l['judul_' + LANG] }); });
-      PASData.list('blok').forEach(function (b) { if (b.bahasa && b.bahasa !== 'semua' && b.bahasa !== LANG) return; out.push({ slug: b.halaman, sec: b.judul || '', text: (b.judul || '') + ' — ' + (b.isi || '').replace(/\s+/g, ' '), hit: b.judul }); });
+      if (tampil('media')) PASData.list('berita').forEach(function (b) { var t = (b['judul_' + LANG] || b.judul_en || b.judul_id || '') + ' — ' + (b['isi_' + LANG] || b.isi_en || b.isi_id || ''); out.push({ slug: 'media', sec: b.kategori || '', text: t, hit: b['judul_' + LANG] }); });
+      if (tampil('karir')) PASData.list('lowongan').forEach(function (l) { if (l.status !== 'Nonaktif') out.push({ slug: 'karir', sec: l.penempatan || '', text: (l['judul_' + LANG] || l.judul_en || l.judul_id || '') + ' · ' + [l.penempatan, l.jenis].filter(Boolean).join(' · '), hit: l['judul_' + LANG] }); });
+      PASData.list('blok').forEach(function (b) { if (b.bahasa && b.bahasa !== 'semua' && b.bahasa !== LANG) return; if (!tampil(b.halaman)) return; out.push({ slug: b.halaman, sec: b.judul || '', text: (b.judul || '') + ' — ' + (b.isi || '').replace(/\s+/g, ' '), hit: b.judul }); });
     }
     return out;
   }
