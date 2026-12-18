@@ -459,6 +459,14 @@
           im.setAttribute('src', awalan + 'assets/img/' + nama);
           im.removeAttribute('data-bundle-img');
         });
+        // pengaturan pop-up peringatan ikut ditanam agar berlaku setelah diunggah
+        var lamaPop = salin.querySelector('#pas-popup-atur'); if (lamaPop) lamaPop.parentNode.removeChild(lamaPop);
+        var stPop = (PASSite.load()[PASSite.KUNCI_SITUS] || {}).popup;
+        if (stPop && salin.querySelector('head')) {
+          var sp = salin.ownerDocument.createElement('script'); sp.type = 'application/json'; sp.id = 'pas-popup-atur';
+          sp.textContent = JSON.stringify(stPop).replace(/</g, '\\u003c'); salin.querySelector('head').appendChild(sp);
+        }
+        salin.removeAttribute('data-pas-edit');
         salin.setAttribute('data-pas-export', stamp);
         var path = (key.indexOf('en/') === 0 ? '' : key.split('/')[0] + '/') + key.split('/')[1] + '.html';
         zip.file(path, '<!doctype html>\n' + salin.outerHTML);
@@ -472,6 +480,20 @@
       });
     }
     function selesai() {
+      // sitemap.xml & robots.txt mengikuti Menu website: hanya halaman yang tampil yang didaftarkan ke Google
+      var dom = String((window.PAS_CONFIG || {}).alamatWeb || '').replace(/\/?$/, '/');
+      if (/^https?:\/\//.test(dom) && PASSite.statusMenu) {
+        var st = PASSite.statusMenu(), baris = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+        PAGES.forEach(function (pg) {
+          if (st[pg.slug] === false) return;
+          ['en', 'id', 'zh'].forEach(function (l) {
+            baris.push('  <url><loc>' + dom + (l === 'en' ? '' : l + '/') + (pg.slug === 'index' ? '' : pg.slug + '.html') + '</loc></url>');
+          });
+        });
+        baris.push('</urlset>');
+        zip.file('sitemap.xml', baris.join('\n') + '\n');
+        zip.file('robots.txt', '# PT Prima Armada Samudra\nUser-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ' + dom + 'sitemap.xml\n');
+      }
       zip.file('BACA-DULU.txt', [
         'Website PT Prima Armada Samudra - halaman beserta perubahan',
         'Dibuat: ' + new Date().toLocaleString('id-ID'),
@@ -548,8 +570,8 @@
         var j = JSON.parse(r.result);
         var data = j && j.app === 'pas-site-edits' ? j.data : j;
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('format');
-        Object.keys(data).forEach(function (k) { if (!/^(en|id)\/[a-z]+$/.test(k)) throw new Error('format'); });
-        if (!confirm('Impor akan menggantikan semua perubahan yang tersimpan sekarang (dan membuang yang belum disimpan). Lanjutkan?')) return;
+        // kunci sah: halaman per bahasa (en/id/zh), visual bersama (v/...), seluruh situs (v/_situs), dan __ts
+        Object.keys(data).forEach(function (k) { if (k !== '__ts' && !/^(en|id|zh|v)\/[a-z_]+$/.test(k)) throw new Error('format'); });
         PASSite.save(data);
         activeEditor = null;
         toast('JSON berhasil diimpor. Semua perubahan dipulihkan.');

@@ -154,4 +154,70 @@
     var url = a ? a.href : new URL((/\/(id|zh)\//.test(g.location.pathname) ? '../' : '') + 'admin/index.html', g.location.href).href;
     g.location.href = url;
   });
+  /* ---------- 7. ganti bahasa tanpa kembali ke atas ----------
+   * Halaman tiap bahasa susunannya sama, jadi saat tombol ID/EN/中文 diklik
+   * dicatat bagian ke berapa yang sedang dibaca (dan seberapa jauh di dalamnya),
+   * lalu halaman bahasa tujuan langsung digulir ke bagian yang sama. */
+  var KUNCI_POSISI = 'pas_posisi_bahasa';
+  function simpanPosisi(v) { try { localStorage.setItem(KUNCI_POSISI, JSON.stringify(v)); } catch (e) { /* abaikan */ } }
+  function ambilPosisi() {
+    try { var v = JSON.parse(localStorage.getItem(KUNCI_POSISI) || 'null'); localStorage.removeItem(KUNCI_POSISI); return v; }
+    catch (e) { return null; }
+  }
+  function blokHalaman() {
+    var semua = d.querySelectorAll('section, footer');
+    return Array.prototype.filter.call(semua, function (el) {
+      return !el.closest('[data-runtime]') && !(el.parentElement && el.parentElement.closest('section, footer'));
+    });
+  }
+  var PENANDA = 'section h1,section h2,section h3,section h4,section p,section img,section figure,section table,section li,footer h3,footer p';
+  function penanda() {
+    return Array.prototype.filter.call(d.querySelectorAll(PENANDA), function (el) { return !el.closest('[data-runtime]'); });
+  }
+  function tinggiKepala() {
+    var k = d.querySelector('body > div[style*="sticky"]');
+    return k ? k.getBoundingClientRect().height : 0;
+  }
+  function namaHalaman(href) {
+    return (href || '').split('#')[0].split('?')[0].split('/').pop() || 'index.html';
+  }
+  g.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[lang][href]');
+    if (!a || a.getAttribute('href') === '#' || a.closest('main, section, footer')) return;
+    var y = (g.pageYOffset || d.documentElement.scrollTop);
+    if (y < 40) return;
+    var acuan = tinggiKepala() + 8, blok = blokHalaman(), idx = -1, frak = 0;
+    for (var i = 0; i < blok.length; i++) {
+      var r = blok[i].getBoundingClientRect();
+      if (r.bottom > acuan) { idx = i; frak = r.height ? Math.max(0, Math.min(1, (acuan - r.top) / r.height)) : 0; break; }
+    }
+    var tanda = penanda(), ti = -1, geser = 0;
+    for (var j = 0; j < tanda.length; j++) {
+      var rr = tanda[j].getBoundingClientRect();
+      if (rr.height && rr.bottom > acuan) { ti = j; geser = rr.top - acuan; break; }
+    }
+    simpanPosisi({ hal: namaHalaman(a.getAttribute('href')), i: idx, f: frak, ti: ti, tn: tanda.length, g: geser, y: y, t: Date.now() });
+  }, true);
+  siap(function () {
+    var v = ambilPosisi();
+    if (!v || Date.now() - v.t > 20000) return;
+    var ini = namaHalaman(location.pathname);
+    if (/^(about:|data:)/.test(location.href)) ini = v.hal; // versi satu file (bundel): nama halaman tak tersedia
+    if (v.hal !== ini) return;
+    var batal = false;
+    ['wheel', 'touchstart', 'keydown'].forEach(function (n) { g.addEventListener(n, function () { batal = true; }, { once: true, passive: true }); });
+    function gulir() {
+      if (batal) return;
+      var blok = blokHalaman(), el = blok[v.i], top = v.y, tanda = penanda();
+      if (v.ti >= 0 && tanda.length === v.tn && tanda[v.ti]) {
+        top = tanda[v.ti].getBoundingClientRect().top + (g.pageYOffset || 0) - tinggiKepala() - 8 - v.g;
+      } else if (el) { var r = el.getBoundingClientRect(); top = r.top + (g.pageYOffset || 0) + v.f * r.height - tinggiKepala() - 8; }
+      g.scrollTo(0, Math.max(0, top));
+    }
+    if ('scrollRestoration' in history) { try { history.scrollRestoration = 'manual'; } catch (e) { /* abaikan */ } }
+    gulir();
+    // ulangi sebentar saat foto selesai dimuat, karena tinggi halaman bisa berubah
+    [120, 400, 900, 1600].forEach(function (ms) { setTimeout(gulir, ms); });
+    g.addEventListener('load', gulir);
+  });
 })(window, document);

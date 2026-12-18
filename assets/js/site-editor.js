@@ -187,7 +187,9 @@
   var tLogo = el('button', 'background:#fff;color:' + DEEP + ';border:0;border-radius:3px;padding:9px 14px;min-height:36px', 'Ganti logo');
   var tLogoAsli = el('button', 'background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:3px;padding:8px 11px;min-height:36px', 'Logo asli');
   tLogo.title = 'Ganti logo di semua halaman dan semua bahasa (atas dan bawah)';
-  [tUnduh, tAsli, tLogo, tLogoAsli].forEach(function (b) { b.type = 'button'; });
+  var tPopup = el('button', 'background:#fff;color:' + DEEP + ';border:0;border-radius:3px;padding:9px 14px;min-height:36px', 'Pop-up peringatan');
+  tPopup.title = 'Atur pop-up peringatan (mis. waspada penipuan): tampil atau tidak, kapan, di halaman mana, warna, dan isi tulisannya';
+  [tUnduh, tAsli, tLogo, tLogoAsli, tPopup].forEach(function (b) { b.type = 'button'; });
   // Cakupan perubahan teks: semua bahasa (bawaan) atau bahasa ini saja
   var NAMA_BHS = { id: 'ID', en: 'EN', zh: '中文' };
   var cakupan = 'semua';
@@ -218,7 +220,7 @@
   });
   gambarCakupan();
   kotakCakupan.appendChild(grupC);
-  bilah.appendChild(judul); bilah.appendChild(petunjuk); bilah.appendChild(kotakCakupan); bilah.appendChild(tLogo); bilah.appendChild(tLogoAsli); bilah.appendChild(tUnduh); bilah.appendChild(tAsli);
+  bilah.appendChild(judul); bilah.appendChild(petunjuk); bilah.appendChild(kotakCakupan); bilah.appendChild(tLogo); bilah.appendChild(tLogoAsli); bilah.appendChild(tPopup); bilah.appendChild(tUnduh); bilah.appendChild(tAsli);
 
   /* ---------------------------------------------------------------- lapisan tombol foto & palet */
   var lapisan = el('div', 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147480000');
@@ -1092,6 +1094,8 @@
     salin.setAttribute('data-pas-export', String(Date.now()));
     salin.classList.remove('tl-js'); if (!salin.getAttribute('class')) salin.removeAttribute('class');
     Array.prototype.forEach.call(salin.querySelectorAll('.tl-item'), function (x) { x.classList.remove('in'); x.hidden = false; });
+    salin.removeAttribute('data-pas-edit');
+    if (g.PASPopup && g.PASPopup.tanam) g.PASPopup.tanam(salin);
     var B = g.parent !== g && g.parent.__PASBUNDLE;
     if (B) B.restore(salin, PAGE);
     var html = '<!doctype html>\n' + salin.outerHTML;
@@ -1209,6 +1213,15 @@
     pilihLogo.click();
   }, true);
 
+  tPopup.addEventListener('click', function () {
+    if (!g.PASPopup || !g.PASPopup.bukaPengaturan) { pesan('Berkas site-popup.js belum terpasang di halaman ini.', true); return; }
+    g.PASPopup.bukaPengaturan({ setelahSimpan: function (a) {
+      catat('Atur pop-up peringatan', a ? (a.aktif ? 'tampil' : 'disembunyikan') : 'kembali ke bawaan');
+      pesan(!a ? 'Pop-up dikembalikan ke pengaturan bawaan.'
+        : (a.aktif ? 'Pop-up disimpan dan berlaku di semua bahasa. Tidak muncul selama Mode Edit; tutup Mode Edit untuk melihatnya.'
+                   : 'Pop-up disembunyikan dari pengunjung.'));
+    } });
+  });
   tUnduh.addEventListener('click', unduh);
   tAsli.addEventListener('click', kembalikanAsli);
 
@@ -1232,6 +1245,7 @@
   }
   function nyalakan() {
     aktif = true;
+    d.documentElement.setAttribute('data-pas-edit', '1');
     setTimeout(function () { selaraskan('buka'); }, 300);
     // Mode Google & browser ini belum punya draf: mulai dari versi yang sudah diterbitkan
     try {
@@ -1273,6 +1287,7 @@
   function matikan() {
     setTimeout(function () { selaraskan('tutup'); }, 50);
     aktif = false;
+    d.documentElement.removeAttribute('data-pas-edit');
     lepasTeks();
     tutupPalet(); tutupPosisi();
     clearInterval(jam);
